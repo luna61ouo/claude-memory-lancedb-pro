@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "claude-memory-lancedb-pro"
+version = "0.1.0"
+description = "Hybrid retrieval LanceDB memory for AI agents — a Python port of win4r/memory-lancedb-pro tailored for Claude Code"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+keywords = [
+    "claude-code",
+    "lancedb",
+    "vector-search",
+    "bm25",
+    "hybrid-retrieval",
+    "ai-memory",
+    "long-term-memory",
+    "rag",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "lancedb>=0.13",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7",
+]
+
+[project.scripts]
+cmlp = "cmlp.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/YOUR_USERNAME/claude-memory-lancedb-pro"
+Issues = "https://github.com/YOUR_USERNAME/claude-memory-lancedb-pro/issues"
+"Original (TypeScript)" = "https://github.com/win4r/memory-lancedb-pro"
+
+[tool.setuptools.packages.find]
+include = ["cmlp*"]
+exclude = ["data*", "backups*", "logs*", "tests*"]

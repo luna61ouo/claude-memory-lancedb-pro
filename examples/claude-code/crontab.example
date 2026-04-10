@@ -1,0 +1,18 @@
+# crontab snippet for cmlp dream cycle
+#
+# Edit your crontab with:  crontab -e
+# Then add this line (replace /home/YOU and /path/to/venv with real values).
+#
+# This runs the dream cycle every day at 04:00 local time. The cycle:
+#   1. Finds Claude Code transcripts modified yesterday
+#   2. Summarizes each via the configured LLM CLI (default: claude)
+#   3. Stores the resulting decisions/facts into the LanceDB store
+#   4. Appends to the dream log
+#   5. (If CMLP_DISCORD_WEBHOOK is set) sends a Discord notification
+
+# --- Dream cycle ---
+0 4 * * * bash -lc 'set -a && source ~/.config/cmlp/config.env && set +a && /home/YOU/path/to/venv/bin/cmlp dream >> ~/.local/share/cmlp/dream.log 2>&1'
+
+# Note: `bash -lc` (login shell) is important so PATH picks up `claude` CLI
+# from your shell init files. If you use a non-standard claude install, you
+# may need to set CMLP_SUMMARIZER_CMD to its absolute path in config.env.

@@ -1,0 +1,16 @@
+{
+  "_comment": "Add this 'hooks' block to your existing ~/.claude/settings.json. Replace /home/YOU with your actual home directory. Do NOT replace your entire settings.json with this snippet — merge the 'hooks' field in.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/YOU/.local/share/cmlp/hooks/on-stop.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

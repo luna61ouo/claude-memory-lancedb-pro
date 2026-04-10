@@ -1,0 +1,76 @@
+# ── Secrets — NEVER commit these ─────────────────────────────────────────────
+config.env
+*.env
+!config.example.env
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+data/
+*.lance/
+lancedb/
+backups/
+dream-log.md
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+logs/
+*.log
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ── Virtual environments ─────────────────────────────────────────────────────
+venv/
+venvs/
+env/
+ENV/
+.venv/
+.env/
+
+# ── IDE ──────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Testing / coverage ───────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ── Temporary ────────────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.bak.*
+.cache/
+tmp/

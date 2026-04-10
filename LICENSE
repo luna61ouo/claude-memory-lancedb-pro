@@ -1,0 +1,39 @@
+MIT License
+
+Copyright (c) 2026 the claude-memory-lancedb-pro contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+ATTRIBUTION
+
+This project is a Python reimplementation of the retrieval pipeline from
+win4r/memory-lancedb-pro (https://github.com/win4r/memory-lancedb-pro),
+also licensed under MIT. The hybrid retrieval design (vector + BM25, RRF
+fusion, multi-stage ranking, MMR diversity, access reinforcement) and the
+default scoring constants follow that project's conventions, ported from
+TypeScript to Python and adapted for Claude Code workflows.
+
+The original work is:
+    Copyright (c) win4r
+    https://github.com/win4r/memory-lancedb-pro
+    Licensed under the MIT License.
+
+We gratefully acknowledge the original author.
