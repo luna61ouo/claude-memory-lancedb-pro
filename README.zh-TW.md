@@ -46,7 +46,7 @@
 
 ```bash
 # 1. Clone 並安裝
-git clone https://github.com/YOUR_USERNAME/claude-memory-lancedb-pro
+git clone https://github.com/luna61ouo/claude-memory-lancedb-pro
 cd claude-memory-lancedb-pro
 ./install.sh
 

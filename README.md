@@ -46,7 +46,7 @@ If you're already running OpenClaw, use the original TypeScript plugin. If you'r
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/YOUR_USERNAME/claude-memory-lancedb-pro
+git clone https://github.com/luna61ouo/claude-memory-lancedb-pro
 cd claude-memory-lancedb-pro
 ./install.sh
 
