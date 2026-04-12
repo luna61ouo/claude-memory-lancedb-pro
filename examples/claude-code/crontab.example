@@ -13,6 +13,13 @@
 # --- Dream cycle ---
 0 4 * * * bash -lc 'set -a && source ~/.config/cmlp/config.env && set +a && /home/YOU/path/to/venv/bin/cmlp dream >> ~/.local/share/cmlp/dream.log 2>&1'
 
+# --- Cleanup cycle ---
+# Runs 30 minutes after the dream cycle, so raw logs have always been
+# consumed before they're pruned. Defaults to --raw-days 3 / --session-days 14;
+# override via CMLP_RAW_LOG_RETENTION_DAYS / CMLP_SESSION_RETENTION_DAYS in
+# config.env, or by adding flags here (e.g. `cmlp cleanup --raw-days 2`).
+30 4 * * * bash -lc 'set -a && source ~/.config/cmlp/config.env && set +a && /home/YOU/path/to/venv/bin/cmlp cleanup >> ~/.local/share/cmlp/cleanup.log 2>&1'
+
 # Note: `bash -lc` (login shell) is important so PATH picks up `claude` CLI
 # from your shell init files. If you use a non-standard claude install, you
 # may need to set CMLP_SUMMARIZER_CMD to its absolute path in config.env.

@@ -74,6 +74,7 @@ cmlp init                          Initialize the LanceDB store
 cmlp store --text "..." [opts]     Store a memory
 cmlp recall "query" [--limit N]    Search the memory store
 cmlp dream [--date YYYY-MM-DD]     Run a dream cycle (yesterday by default)
+cmlp cleanup [--dry-run] [opts]    Prune old raw logs & session summaries
 cmlp extract <file.jsonl>          Extract conversation text from a transcript
 cmlp stats                         Show store statistics
 ```
@@ -97,6 +98,10 @@ The only required variable is `OPENAI_API_KEY` (for embeddings). Everything else
 | `CMLP_EMBEDDING_DIM` | `1536` | Embedding dimension |
 | `CMLP_TRANSCRIPT_DIR` | `~/.claude/projects` | Where dream cycle looks for transcripts |
 | `CMLP_SUMMARIZER_CMD` | `claude` | LLM CLI used by dream cycle |
+| `CMLP_STOP_LOG_DIR` | `~/.local/share/cmlp/stop-logs` | Where the Stop hook writes raw `*.jsonl` logs (pruned by cleanup) |
+| `CMLP_SESSIONS_DIR` | `~/.claude/projects` | Where `session_*.md` summaries live (walked recursively by cleanup) |
+| `CMLP_RAW_LOG_RETENTION_DAYS` | `3` | Days to keep raw Stop-hook logs |
+| `CMLP_SESSION_RETENTION_DAYS` | `14` | Days to keep session summary files |
 | `CMLP_DISCORD_WEBHOOK` | *(empty)* | Optional Discord webhook for notifications |
 
 For tuning the retrieval pipeline (RRF weights, half-lives, MMR threshold, etc.), see [`docs/tuning.md`](./docs/tuning.md).

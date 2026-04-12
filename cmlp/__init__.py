@@ -91,6 +91,27 @@ TRANSCRIPT_DIR = os.environ.get(
 SUMMARIZER_CMD = os.environ.get("CMLP_SUMMARIZER_CMD", "claude")
 SUMMARIZER_MODEL = os.environ.get("CMLP_SUMMARIZER_MODEL", "opus")
 
+# ── Cleanup cycle ────────────────────────────────────────────────────────────
+# Directory holding raw Stop-hook logs (one *.jsonl per day). Must match what
+# your on-stop.sh hook writes to. Default aligns with the example hook.
+STOP_LOG_DIR = os.environ.get(
+    "CMLP_STOP_LOG_DIR",
+    str(Path.home() / ".local/share/cmlp/stop-logs")
+)
+# Directory holding session summaries (session_*.md). For Claude Code's
+# default layout, point at ~/.claude/projects — cleanup will recurse into
+# every `memory/sessions/` subdir underneath it.
+SESSIONS_DIR = os.environ.get(
+    "CMLP_SESSIONS_DIR",
+    str(Path.home() / ".claude" / "projects")
+)
+# Retention windows in days. Files older than this (by mtime) are pruned.
+# Raw logs default to 3 days because dream-cron consumes them within 24h;
+# the extra buffer is for debugging. Session summaries default to 14 days
+# because long-term content has already been consolidated into LanceDB.
+RAW_LOG_RETENTION_DAYS = int(os.environ.get("CMLP_RAW_LOG_RETENTION_DAYS", "3"))
+SESSION_RETENTION_DAYS = int(os.environ.get("CMLP_SESSION_RETENTION_DAYS", "14"))
+
 # ── Notifications (optional) ─────────────────────────────────────────────────
 DISCORD_WEBHOOK_URL = os.environ.get("CMLP_DISCORD_WEBHOOK", "")
 

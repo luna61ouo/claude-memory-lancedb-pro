@@ -149,7 +149,48 @@ The complete crontab example is in [`examples/claude-code/crontab.example`](../e
 
 ---
 
-## 5. Optional: Discord webhook notifications
+## 5. Cleanup cycle cron
+
+Raw Stop-hook logs and session summaries accumulate forever unless pruned.
+The dream cycle consumes raw logs each morning, and session summaries have
+already been consolidated into the vector store — so both layers are safe to
+prune on a short window.
+
+Add a second cron entry, 30 minutes after the dream cycle:
+
+```
+30 4 * * * bash -lc 'set -a && source ~/.config/cmlp/config.env && set +a && /home/YOU/path/to/venv/bin/cmlp cleanup >> ~/.local/share/cmlp/cleanup.log 2>&1'
+```
+
+Defaults:
+
+| Layer | Retention | Rationale |
+|---|---|---|
+| Raw logs (`*.jsonl`)       | 3 days  | Dream consumes them within 24h; buffer is for debug |
+| Session summaries (`session_*.md`) | 14 days | Older content has already landed in LanceDB |
+| LanceDB vector store       | permanent | Pruned only by the store's importance / time-decay scoring |
+
+Override via environment (set in `~/.config/cmlp/config.env`):
+
+```bash
+CMLP_RAW_LOG_RETENTION_DAYS=3
+CMLP_SESSION_RETENTION_DAYS=14
+CMLP_STOP_LOG_DIR=$HOME/.local/share/cmlp/stop-logs
+CMLP_SESSIONS_DIR=$HOME/.claude/projects
+```
+
+The sessions directory is walked recursively for every `memory/sessions/`
+subdir it finds, matching Claude Code's per-project layout.
+
+**Always test with `--dry-run` first**:
+
+```bash
+cmlp cleanup --dry-run --verbose
+```
+
+---
+
+## 6. Optional: Discord webhook notifications
 
 Get a Discord notification when the dream cycle completes:
 
@@ -176,7 +217,9 @@ If this is your first install:
 3. ✅ Stop hook (turn this on after you've used `/save-session` enough to know
    when you want the nudge)
 4. ✅ Dream cycle cron (turn on last; verify a manual `cmlp dream` works first)
-5. ✅ Discord webhook (sugar — only after the rest is solid)
+5. ✅ Cleanup cycle cron (turn on once the dream cycle is proven — verify with
+   `cmlp cleanup --dry-run --verbose` first)
+6. ✅ Discord webhook (sugar — only after the rest is solid)
 
 ---
 
@@ -231,3 +274,14 @@ cmlp dream --date $(date +%Y-%m-%d)
 - Hook script must be executable (`chmod +x`)
 - Hook script must finish within `timeout` seconds
 - Test the script manually: `echo '{}' | ~/.local/share/cmlp/hooks/on-stop.sh`
+
+### Cleanup deleted files you didn't want deleted
+
+- Always test with `cmlp cleanup --dry-run --verbose` before enabling cron
+- Check `CMLP_STOP_LOG_DIR` and `CMLP_SESSIONS_DIR` point at the right paths —
+  they may differ from cmlp's defaults if your Stop hook or `/save-session`
+  command writes elsewhere
+- Raise retention if you find yourself grepping old summaries: set
+  `CMLP_SESSION_RETENTION_DAYS=30` in `config.env`
+- Cleanup only touches `*.jsonl` (for raw logs) and `session_*.md` (for
+  session summaries) — other files in those directories are left alone

@@ -5,6 +5,7 @@ Subcommands:
     cmlp store --text "..."     Store a memory (see `cmlp store -h`)
     cmlp recall "query"         Search the memory store (alias: search)
     cmlp dream [--date ...]     Run a dream cycle
+    cmlp cleanup [--dry-run]    Prune old raw logs / session summaries
     cmlp extract <file.jsonl>   Extract conversation text from a Claude transcript
     cmlp stats                  Show store statistics
 """
@@ -20,6 +21,7 @@ Usage:
     cmlp recall "query" [--limit N]    Search the memory store
     cmlp search "query" [--limit N]    (alias for recall)
     cmlp dream [--date YYYY-MM-DD]     Run a dream cycle
+    cmlp cleanup [--dry-run] [opts]    Prune old raw logs & session summaries
     cmlp extract <file.jsonl>          Extract conversation text
     cmlp stats                         Show store statistics
     cmlp -h | --help                   Show this help
@@ -62,6 +64,9 @@ def main():
     elif cmd == "dream":
         from cmlp.dream import main as dream_main
         dream_main()
+    elif cmd == "cleanup":
+        from cmlp.cleanup import main as cleanup_main
+        cleanup_main()
     elif cmd == "extract":
         from cmlp.extract import main as extract_main
         extract_main()

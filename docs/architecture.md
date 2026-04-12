@@ -132,6 +132,31 @@ LanceDB table `memories` (default name) with these columns:
 | `timestamp` | float | Unix ms when stored |
 | `metadata` | string | JSON blob: `{source, accessCount, lastAccessTime}` |
 
+## Memory lifecycle
+
+The system has three layers of persistence with very different lifespans:
+
+| Layer | Lives in | Lifespan | Pruned by |
+|---|---|---|---|
+| Raw stop-hook logs | `$CMLP_STOP_LOG_DIR/*.jsonl` | ~3 days | `cmlp cleanup` |
+| Session summaries  | `$CMLP_SESSIONS_DIR/.../session_*.md` | ~14 days | `cmlp cleanup` |
+| LanceDB vector store | `$CMLP_DB_PATH` | permanent* | importance × time-decay scoring at query time |
+
+\* *"Permanent" here means "never deleted." The retrieval pipeline still
+deprioritizes stale entries via `RECENCY_HALF_LIFE_DAYS` and
+`TIME_DECAY_HALF_LIFE_DAYS`, so an old memory only surfaces if it's
+still highly relevant.*
+
+The reason raw logs and session summaries can be pruned aggressively is that
+their **long-term value is already captured in LanceDB** by the dream cycle
+and by `/save-session`'s store pipeline. The files on disk are mid-term
+scratch space — useful for "what did I do last week" questions that grep is
+faster for than a vector search, not for long-term recall.
+
+The cleanup cycle (`cmlp cleanup`) runs via cron 30 minutes after the dream
+cycle, so raw logs are always consumed before they're pruned. See
+[claude-code-integration.md](claude-code-integration.md#5-cleanup-cycle-cron).
+
 ## Comparison with the original
 
 | | win4r/memory-lancedb-pro (TypeScript) | This port (Python) |
@@ -143,6 +168,7 @@ LanceDB table `memories` (default name) with these columns:
 | Multi-scope isolation | ✅ | Reserved field, not enforced |
 | Management CLI | ✅ Rich CLI | Minimal CLI |
 | Dream cycle | ❌ (not in original) | ✅ |
+| Cleanup cycle | ❌ (not in original) | ✅ |
 | Claude Code Stop hook | ❌ (not in original) | ✅ (example) |
 
 If you need the cross-encoder rerank, chunking, or scope isolation, **use
