@@ -1,5 +1,5 @@
 {
-  "_comment": "Add this 'hooks' block to your existing ~/.claude/settings.json. Replace /home/YOU with your actual home directory. Do NOT replace your entire settings.json with this snippet — merge the 'hooks' field in.",
+  "_comment": "Merge this 'hooks' block into your existing ~/.claude/settings.json. Replace /home/YOU with your actual home directory. Do NOT replace your entire settings.json with this snippet. Stop is optional (raw-log only). SessionEnd + PreCompact are the primary capture path — they read the transcript JSONL and hand it off to `cmlp dream` in the background.",
   "hooks": {
     "Stop": [
       {
@@ -7,6 +7,28 @@
           {
             "type": "command",
             "command": "/home/YOU/.local/share/cmlp/hooks/on-stop.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/YOU/.local/share/cmlp/hooks/on-session-end.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/YOU/.local/share/cmlp/hooks/on-session-end.sh",
             "timeout": 5
           }
         ]

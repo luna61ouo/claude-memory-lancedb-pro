@@ -1,16 +1,17 @@
-# crontab snippet for cmlp dream cycle
+# crontab snippet for cmlp dream / cleanup cycles
 #
 # Edit your crontab with:  crontab -e
-# Then add this line (replace /home/YOU and /path/to/venv with real values).
+# Then add these lines (replace /home/YOU and /path/to/venv with real values).
 #
-# This runs the dream cycle every day at 04:00 local time. The cycle:
-#   1. Finds Claude Code transcripts modified yesterday
-#   2. Summarizes each via the configured LLM CLI (default: claude)
-#   3. Stores the resulting decisions/facts into the LanceDB store
-#   4. Appends to the dream log
-#   5. (If CMLP_DISCORD_WEBHOOK is set) sends a Discord notification
+# Note: with the SessionEnd + PreCompact hooks installed (see
+# on-session-end.sh), conversations are captured into the vector store in
+# real time whenever a session ends or a compact fires. The daily dream
+# cycle below is the *fallback* that catches anything the hooks missed —
+# SIGKILL'd processes, crashes, machine reboots. Cosine dedup inside
+# `cmlp store` keeps the two paths from creating duplicate memories, so
+# it's safe (and recommended) to run both.
 
-# --- Dream cycle ---
+# --- Dream cycle (fallback, scans yesterday's transcripts) ---
 0 4 * * * bash -lc 'set -a && source ~/.config/cmlp/config.env && set +a && /home/YOU/path/to/venv/bin/cmlp dream >> ~/.local/share/cmlp/dream.log 2>&1'
 
 # --- Cleanup cycle ---

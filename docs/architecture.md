@@ -147,11 +147,12 @@ deprioritizes stale entries via `RECENCY_HALF_LIFE_DAYS` and
 `TIME_DECAY_HALF_LIFE_DAYS`, so an old memory only surfaces if it's
 still highly relevant.*
 
-The reason raw logs and session summaries can be pruned aggressively is that
-their **long-term value is already captured in LanceDB** by the dream cycle
-and by `/save-session`'s store pipeline. The files on disk are mid-term
-scratch space — useful for "what did I do last week" questions that grep is
-faster for than a vector search, not for long-term recall.
+The reason raw logs (and any legacy session summaries) can be pruned
+aggressively is that their **long-term value is already captured in LanceDB**
+by the SessionEnd/PreCompact hooks and the nightly dream cycle. The files
+on disk are mid-term scratch space — useful for "what did I do last week"
+questions that grep is faster for than a vector search, not for long-term
+recall.
 
 The cleanup cycle (`cmlp cleanup`) runs via cron 30 minutes after the dream
 cycle, so raw logs are always consumed before they're pruned. See

@@ -16,10 +16,10 @@ A drop-in long-term memory layer for AI agents (especially [Claude Code](https:/
 
 [win4r/memory-lancedb-pro](https://github.com/win4r/memory-lancedb-pro) is an excellent OpenClaw plugin (TypeScript) that solves this with a hybrid retrieval pipeline. **This repo is a Python reimplementation of that pipeline**, packaged as a standalone CLI + Python library, with first-class Claude Code integration:
 
-- **Stop hook** that nudges you to save sessions every 10 turns
-- **Dream cycle cron** that summarizes yesterday's transcripts overnight
-- **`/save-session` slash command** template
+- **SessionEnd + PreCompact hooks** that capture every conversation into the vector store automatically — no slash commands, no manual steps
+- **Dream cycle cron** that consolidates anything the hooks missed (SIGKILL, crashes, reboots)
 - **Auto-recall snippet** for `CLAUDE.md`
+- **Optional Stop hook** for a per-turn raw log (grep-friendly; pruned by cleanup)
 - **Optional Discord webhook** for dream cycle notifications
 
 If you're already running OpenClaw, use the original TypeScript plugin. If you're on plain Claude Code (or any other AI agent that needs a memory layer), this is for you.
@@ -110,12 +110,11 @@ For tuning the retrieval pipeline (RRF weights, half-lives, MMR threshold, etc.)
 
 ## Claude Code integration
 
-The big win of this project is that it slots into [Claude Code](https://claude.com/claude-code) as a **persistent cross-session memory layer**. The integration has four parts:
+The big win of this project is that it slots into [Claude Code](https://claude.com/claude-code) as a **persistent cross-session memory layer**. The integration has three main pieces (plus optional sugar):
 
 1. **Auto-recall in `CLAUDE.md`** — your agent searches the memory store before answering "remember when..." questions
-2. **`/save-session` slash command** — write the current conversation's key decisions/facts into memory on demand
-3. **Stop hook** — nudge you every 10 turns to run `/save-session`
-4. **Dream cycle cron** — overnight, summarize yesterday's transcripts unattended
+2. **SessionEnd + PreCompact hooks** — every time a session ends (`Ctrl+D` / `/exit` / `/clear` / `/new`) or context compacts (`/compact` or auto), the transcript is summarized into the vector store in the background. Zero manual effort.
+3. **Dream cycle cron** — overnight fallback that catches anything the hooks missed (SIGKILL, crashes, reboots). Cosine dedup keeps hook + cron safe to run together.
 
 See **[`docs/claude-code-integration.md`](./docs/claude-code-integration.md)** for the full step-by-step setup.
 

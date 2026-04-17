@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Stop hook for Claude Code — fires after every assistant turn.
 #
-# Two responsibilities:
-#   1. Append a one-line entry to a per-day raw log (low value, skip if you
-#      don't want noise)
-#   2. Every 10 turns, inject a systemMessage nudging /save-session
+# Writes a one-line entry per turn to a per-day raw log. Low value on its
+# own; the cleanup cycle prunes these after a few days. Skip installing
+# this hook if you don't want the log noise — SessionEnd + PreCompact
+# (see on-session-end.sh) are the primary path for getting conversations
+# into the vector store.
 #
 # Install:
 #   cp this file to ~/.local/share/cmlp/hooks/on-stop.sh
 #   chmod +x ~/.local/share/cmlp/hooks/on-stop.sh
-#   add to ~/.claude/settings.json (see settings.hooks.json in this dir)
+#   Wire it up in ~/.claude/settings.json (see settings.hooks.json).
 
 set -euo pipefail
 
@@ -39,14 +40,3 @@ print(json.dumps(entry, ensure_ascii=False))
 " >> "$LOGFILE" 2>/dev/null || {
   echo "{\"timestamp\":\"$(date -Iseconds)\"}" >> "$LOGFILE"
 }
-
-# Every 10 turns, inject a nudge
-COUNT=$(wc -l < "$LOGFILE" 2>/dev/null || echo "0")
-if [ "$((COUNT % 10))" -eq "0" ] && [ "$COUNT" -gt "0" ]; then
-  cat << 'EOF'
-{
-  "decision": "approve",
-  "systemMessage": "[reminder] You've had ${COUNT} turns in this session. Consider running /save-session before context grows too large, and /compact or starting a new session if context usage is high."
-}
-EOF
-fi

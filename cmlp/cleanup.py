@@ -7,7 +7,8 @@ The memory system has three layers of persistence:
        The dream cycle consumes them overnight, after which they only have
        debug value.
   2. Session summaries (`session_*.md`)
-       Mid-term reconnect-context notes written by `/save-session`.
+       Legacy mid-term reconnect-context notes (from the retired
+       `/save-session` slash command, or any user-written ones).
        Older content has already been consolidated into the vector store.
   3. LanceDB vector memory
        The long-term store. Never pruned by this module — use the store's own

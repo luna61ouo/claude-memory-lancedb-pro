@@ -16,10 +16,10 @@
 
 [win4r/memory-lancedb-pro](https://github.com/win4r/memory-lancedb-pro) 是一個非常出色的 OpenClaw plugin（TypeScript 寫的），用混合檢索 pipeline 解決了這個問題。**這個 repo 是該 pipeline 的 Python 重新實作**，包裝成 standalone CLI + Python library，並且原生支援 Claude Code 整合：
 
-- **Stop hook** — 每 10 輪提醒你跑 `/save-session`
-- **Dream cycle cron** — 每天凌晨自動摘要昨天的 transcript
-- **`/save-session` slash command** 範本
+- **SessionEnd + PreCompact hooks** — 每次對話結束或 compact 時自動把 transcript 摘要進向量庫，完全不用手動操作
+- **Dream cycle cron** — 補漏用的 fallback，處理 hook 沒接到的情況（SIGKILL、當機、重開機）
 - **CLAUDE.md 自動回想** snippet
+- **可選的 Stop hook** — 每輪追加一行 raw log（適合 grep 歷史；cleanup 會定期清）
 - **可選的 Discord webhook** 通知
 
 如果你已經在跑 OpenClaw，請用原版的 TypeScript plugin。如果你用的是純 Claude Code（或任何其他需要記憶層的 AI agent），這個 repo 就是給你的。
@@ -105,12 +105,11 @@ cmlp stats                         顯示資料庫統計
 
 ## Claude Code 整合
 
-這個專案最大的價值就是它能直接接到 [Claude Code](https://claude.com/claude-code) 上當作**跨 session 持久記憶層**。整合分四個部分：
+這個專案最大的價值就是它能直接接到 [Claude Code](https://claude.com/claude-code) 上當作**跨 session 持久記憶層**。整合有三個核心部分（再加可選項）：
 
 1. **CLAUDE.md 的 auto-recall** — 你的 agent 在回答「之前我們聊過...」之前先搜記憶
-2. **`/save-session` slash command** — 把當前對話的關鍵決策/發現寫入記憶
-3. **Stop hook** — 每 10 輪提醒你跑 `/save-session`
-4. **Dream cycle cron** — 每天凌晨自動摘要昨天的 transcript
+2. **SessionEnd + PreCompact hooks** — 每次對話結束（`Ctrl+D` / `/exit` / `/clear` / `/new`）或 compact（`/compact` 或 auto），transcript 會在背景摘要進向量庫。完全不用手動。
+3. **Dream cycle cron** — hook 沒接到的情況（SIGKILL、當機、重開機）由這個補漏。Cosine dedup 讓 hook + cron 同時跑也不會產生重複記憶。
 
 完整 step-by-step 設定見 **[`docs/claude-code-integration.md`](./docs/claude-code-integration.md)**。
 

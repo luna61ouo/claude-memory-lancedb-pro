@@ -4,12 +4,12 @@ This guide walks you through wiring `cmlp` into [Claude Code](https://claude.com
 as a persistent cross-session memory layer. After setup, your agent will:
 
 - **Auto-recall** relevant past memories before answering "remember when..." questions
-- **Save key decisions/facts** when you run `/save-session`
-- **Get nudged** every 10 conversation turns to save the session
-- **Summarize yesterday's transcripts** unattended overnight via cron
+- **Capture every session automatically** — when a session ends or context is
+  compacted, the transcript is summarized into the vector store in the background
+- **Consolidate anything missed** unattended overnight via the dream cycle cron
 - (Optional) **Notify you on Discord** when the dream cycle completes
 
-All four pieces are independent — adopt only the ones you want.
+All pieces are independent — adopt only the ones you want.
 
 ---
 
@@ -19,6 +19,7 @@ All four pieces are independent — adopt only the ones you want.
 - `cmlp` installed via `./install.sh` (see [README](../README.md))
 - `OPENAI_API_KEY` set in `~/.config/cmlp/config.env`
 - `cmlp init` has been run (LanceDB store exists)
+- `jq` installed (used by the SessionEnd/PreCompact hook to parse Claude Code's stdin)
 
 Verify:
 
@@ -64,38 +65,94 @@ The complete snippet is in [`examples/claude-code/claude-md-snippet.md`](../exam
 
 ---
 
-## 2. `/save-session` slash command
+## 2. SessionEnd + PreCompact hooks (primary capture path)
 
-Create `~/.claude/commands/save-session.md` with the content from
-[`examples/claude-code/save-session.md`](../examples/claude-code/save-session.md).
+This is the core integration — every time a Claude Code session ends or
+context is compacted, the transcript gets summarized into the vector store
+in the background. No slash commands to remember, no manual nudges.
 
-Then in any Claude Code session, run `/save-session` and the agent will:
+**When it fires:**
 
-1. Summarize the conversation into key decisions, facts, change log, and todos
-2. Write a markdown file under `~/.claude/projects/<encoded-cwd>/memory/sessions/`
-3. Pipe each "decision" and "fact" bullet through `cmlp store` (with cosine
-   dedup so re-running is idempotent)
+| Event | Triggers hook? |
+|---|---|
+| `Ctrl+D` / `/exit` | ✅ SessionEnd |
+| `/clear` / `/new` | ✅ SessionEnd (Claude Code treats these as "end old session, start new") |
+| `/compact` (manual) | ✅ PreCompact |
+| Auto-compact (context near full) | ✅ PreCompact |
+| SIGTERM / SSH disconnect | ✅ SessionEnd (usually) |
+| `kill -9` / hard crash / power loss | ❌ — falls through to the dream cron |
 
----
-
-## 3. Stop hook (per-turn nudge)
-
-The Stop hook fires after every assistant turn. The example hook does two
-things:
-
-1. **Appends a one-line entry** to a per-day raw log (optional, low value)
-2. **Every 10 turns, injects a `systemMessage`** that nudges you to
-   `/save-session` before context grows too large
-
-Install:
+**Install:**
 
 ```bash
 mkdir -p ~/.local/share/cmlp/hooks
+cp examples/claude-code/on-session-end.sh ~/.local/share/cmlp/hooks/
+chmod +x ~/.local/share/cmlp/hooks/on-session-end.sh
+```
+
+**Wire it up in `~/.claude/settings.json`:**
+
+```json
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/YOU/.local/share/cmlp/hooks/on-session-end.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/YOU/.local/share/cmlp/hooks/on-session-end.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Replace `/home/YOU/` with your actual home directory. The same script is
+bound to both events — it dispatches based on `hook_event_name` from stdin.
+
+**How it stays fast:** the hook reads the transcript path from stdin, then
+uses `nohup … &` + `disown` to fork `cmlp dream --transcript <path>` into
+the background and return immediately. Claude Code sees the hook complete
+in milliseconds, so there's no user-visible delay when quitting. The
+background job runs against `init` as its parent and completes on its own
+(typically 20–60s for the LLM call).
+
+A complete example is in [`examples/claude-code/settings.hooks.json`](../examples/claude-code/settings.hooks.json).
+
+---
+
+## 3. Stop hook (optional raw log)
+
+The Stop hook fires after every assistant turn. The example hook writes a
+compact one-line entry per turn to a per-day JSONL file — useful for
+"what did I do this week" grep-style queries, but not required for the
+memory system itself. The cleanup cycle prunes these after a few days.
+
+Skip this hook if you don't want the log noise. The SessionEnd +
+PreCompact hooks above are the real capture path.
+
+**Install:**
+
+```bash
 cp examples/claude-code/on-stop.sh ~/.local/share/cmlp/hooks/
 chmod +x ~/.local/share/cmlp/hooks/on-stop.sh
 ```
 
-Add to `~/.claude/settings.json`:
+**Add to `~/.claude/settings.json`:**
 
 ```json
 {
@@ -115,15 +172,22 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
-Replace `/home/YOU/` with your actual home directory.
-
-A complete example is in [`examples/claude-code/settings.hooks.json`](../examples/claude-code/settings.hooks.json).
+Merge this with the SessionEnd/PreCompact block from section 2 — your
+final `settings.json` should have all three under `"hooks"`.
 
 ---
 
-## 4. Dream cycle cron
+## 4. Dream cycle cron (fallback consolidation)
 
-Run the dream cycle once a day to summarize yesterday's transcripts unattended:
+With the SessionEnd + PreCompact hooks installed, most conversations
+land in the vector store in real time. The dream cycle is the **fallback**
+for anything the hooks missed — SIGKILL'd processes, system crashes,
+reboots between `kill` and the hook firing.
+
+Cosine dedup inside `cmlp store` makes the two paths safe to combine:
+running both never produces duplicates, so install both without worry.
+
+Run the dream cycle once a day:
 
 ```bash
 crontab -e
@@ -151,10 +215,8 @@ The complete crontab example is in [`examples/claude-code/crontab.example`](../e
 
 ## 5. Cleanup cycle cron
 
-Raw Stop-hook logs and session summaries accumulate forever unless pruned.
-The dream cycle consumes raw logs each morning, and session summaries have
-already been consolidated into the vector store — so both layers are safe to
-prune on a short window.
+Raw Stop-hook logs accumulate forever unless pruned. The dream cycle
+consumes them each morning, so they're safe to drop on a short window.
 
 Add a second cron entry, 30 minutes after the dream cycle:
 
@@ -167,7 +229,7 @@ Defaults:
 | Layer | Retention | Rationale |
 |---|---|---|
 | Raw logs (`*.jsonl`)       | 3 days  | Dream consumes them within 24h; buffer is for debug |
-| Session summaries (`session_*.md`) | 14 days | Older content has already landed in LanceDB |
+| Session summaries (`session_*.md`) | 14 days | Legacy artifacts from the retired `/save-session` flow, if present |
 | LanceDB vector store       | permanent | Pruned only by the store's importance / time-decay scoring |
 
 Override via environment (set in `~/.config/cmlp/config.env`):
@@ -212,13 +274,12 @@ That's it. Next dream cycle run will post a summary like:
 If this is your first install:
 
 1. ✅ Auto-recall snippet in `CLAUDE.md` (zero-cost, immediately useful)
-2. ✅ `/save-session` slash command (use it manually for a few sessions to get
-   a feel for what gets stored)
-3. ✅ Stop hook (turn this on after you've used `/save-session` enough to know
-   when you want the nudge)
-4. ✅ Dream cycle cron (turn on last; verify a manual `cmlp dream` works first)
-5. ✅ Cleanup cycle cron (turn on once the dream cycle is proven — verify with
+2. ✅ SessionEnd + PreCompact hooks (the main event — every session now
+   captured automatically)
+3. ✅ Dream cycle cron (fallback; catches what the hooks missed)
+4. ✅ Cleanup cycle cron (turn on once the dream cycle is proven — verify with
    `cmlp cleanup --dry-run --verbose` first)
+5. ✅ Stop hook (optional raw log; only if you like grepping per-turn history)
 6. ✅ Discord webhook (sugar — only after the rest is solid)
 
 ---
@@ -235,13 +296,15 @@ cmlp store --text "Decided to use Postgres 17 for the new project" --category de
 # Open Claude Code, ask: "remember what database we picked for the new project?"
 # The agent should run `cmlp recall` and find your stored decision.
 
-# 3. Manual dream cycle
+# 3. SessionEnd hook smoke test
+# Open Claude Code, have a real conversation for a few turns, then exit with
+# Ctrl+D or /clear. Check the hook log:
+tail ~/.local/share/cmlp/session-end.log
+# You should see a "start" line and a "done" line, plus +N new memories.
+
+# 4. Manual dream cycle
 cmlp dream --date $(date +%Y-%m-%d)
 # Check ~/.local/share/cmlp/dream-log.md for a new entry
-
-# 4. Stop hook nudge
-# Have 10+ turns in a Claude Code session and watch for the systemMessage
-# "Consider running /save-session"
 ```
 
 ---
@@ -253,6 +316,31 @@ cmlp dream --date $(date +%Y-%m-%d)
 - Check `cmlp stats` — is the store populated?
 - Check `OPENAI_API_KEY` is set in the shell where you're running `cmlp`
 - Check `CMLP_DB_PATH` matches the location where data was written
+
+### SessionEnd / PreCompact hook doesn't fire
+
+- Validate `~/.claude/settings.json` is valid JSON (`jq . ~/.claude/settings.json`)
+- Hook script must be executable (`chmod +x`)
+- Test the script manually:
+  ```bash
+  echo '{"transcript_path":"/path/to/some/transcript.jsonl","hook_event_name":"SessionEnd"}' \
+    | ~/.local/share/cmlp/hooks/on-session-end.sh
+  ```
+  It should return in < 1s; a background `cmlp dream` will log to
+  `~/.local/share/cmlp/session-end.log`.
+- Check `~/.local/share/cmlp/session-end.log` for errors after a real session ends.
+- `jq` must be on PATH — if `which jq` returns nothing, install it
+  (`sudo apt install jq` / `brew install jq`).
+
+### Hook fires but no memories get stored
+
+- Check `cmlp` is on PATH inside `bash -lc` (the hook runs in a login shell):
+  ```bash
+  bash -lc 'which cmlp'
+  ```
+- Check `OPENAI_API_KEY` is in `~/.config/cmlp/config.env` and the hook
+  picks it up (it sources the file before running `cmlp dream`).
+- Check the log: `tail ~/.local/share/cmlp/session-end.log`.
 
 ### Dream cycle finds no transcripts
 
@@ -268,19 +356,11 @@ cmlp dream --date $(date +%Y-%m-%d)
   or `~/.bashrc`
 - Check the log: `tail ~/.local/share/cmlp/dream.log`
 
-### Stop hook doesn't fire
-
-- Validate `~/.claude/settings.json` is valid JSON
-- Hook script must be executable (`chmod +x`)
-- Hook script must finish within `timeout` seconds
-- Test the script manually: `echo '{}' | ~/.local/share/cmlp/hooks/on-stop.sh`
-
 ### Cleanup deleted files you didn't want deleted
 
 - Always test with `cmlp cleanup --dry-run --verbose` before enabling cron
 - Check `CMLP_STOP_LOG_DIR` and `CMLP_SESSIONS_DIR` point at the right paths —
-  they may differ from cmlp's defaults if your Stop hook or `/save-session`
-  command writes elsewhere
+  they may differ from cmlp's defaults if your Stop hook writes elsewhere
 - Raise retention if you find yourself grepping old summaries: set
   `CMLP_SESSION_RETENTION_DAYS=30` in `config.env`
 - Cleanup only touches `*.jsonl` (for raw logs) and `session_*.md` (for
