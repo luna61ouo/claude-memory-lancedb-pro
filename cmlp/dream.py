@@ -115,12 +115,15 @@ def summarize(transcript_text: str, target_date_str: str) -> dict:
         "--no-session-persistence",
         "--tools", "",
         "--system-prompt", DEFAULT_SYSTEM_PROMPT,
-        user_prompt,
     ]
 
+    # The conversation goes in on stdin, not as an argument: arguments are
+    # visible to other users via ps / /proc, and Linux caps a single argument
+    # at 128 KiB (about 43k CJK characters), which raised E2BIG and stopped
+    # the whole dream run.
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+        proc = subprocess.run(cmd, input=user_prompt, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
         raise RuntimeError(f"Summarizer invocation failed: {e}")
 
     if proc.returncode != 0:

@@ -23,10 +23,11 @@
 #   - ~/.config/cmlp/config.env with OPENAI_API_KEY set
 
 set -euo pipefail
+umask 077   # the log and memory store hold conversation summaries
 
 INPUT=$(cat)
-TRANSCRIPT=$(echo "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null || echo "")
-EVENT=$(echo "$INPUT" | jq -r '.hook_event_name // "Unknown"' 2>/dev/null || echo "Unknown")
+TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null || echo "")
+EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // "Unknown"' 2>/dev/null || echo "Unknown")
 
 [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ] || exit 0
 
@@ -49,15 +50,17 @@ STARTUP_DELAY="${CMLP_HOOK_STARTUP_DELAY:-5}"
 #     summary still gets written.
 #   - `bash -lc` so PATH picks up cmlp from the user's shell init (pipx
 #     installs under ~/.local/bin which isn't always in cron/hook PATH).
-nohup bash -lc "
-  sleep $STARTUP_DELAY
+#   - Values go in as positional arguments ($1..$4), never pasted into the
+#     command string, so a quote in a path cannot become a command.
+nohup bash -lc '
+  sleep "$1"
   set -a
-  [ -f \"\$HOME/.config/cmlp/config.env\" ] && source \"\$HOME/.config/cmlp/config.env\"
+  [ -f "$HOME/.config/cmlp/config.env" ] && source "$HOME/.config/cmlp/config.env"
   set +a
-  echo \"[\$(date '+%F %T')] [$EVENT] start: \$(basename '$TRANSCRIPT')\" >> '$LOGFILE'
-  cmlp dream --transcript '$TRANSCRIPT' --date \"\$(date +%F)\" >> '$LOGFILE' 2>&1
-  echo \"[\$(date '+%F %T')] [$EVENT] done\" >> '$LOGFILE'
-" >/dev/null 2>&1 &
+  echo "[$(date "+%F %T")] [$2] start: $(basename "$3")" >> "$4"
+  cmlp dream --transcript "$3" --date "$(date +%F)" >> "$4" 2>&1
+  echo "[$(date "+%F %T")] [$2] done" >> "$4"
+' _ "$STARTUP_DELAY" "$EVENT" "$TRANSCRIPT" "$LOGFILE" >/dev/null 2>&1 &
 disown
 
 exit 0
